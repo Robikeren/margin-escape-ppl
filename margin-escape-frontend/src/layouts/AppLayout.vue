@@ -1,10 +1,25 @@
 <script setup>
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo.png'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
+
+// State untuk mengontrol buka/tutup sidebar di mobile
+const isSidebarOpen = ref(false)
+
+// Fungsi buka/tutup
+const toggleSidebar = () => {
+  isSidebarOpen.value = !isSidebarOpen.value
+}
+
+// Tutup sidebar otomatis setiap kali pindah halaman (khusus mobile)
+watch(() => route.path, () => {
+  isSidebarOpen.value = false
+})
 
 function handleLogout() {
   authStore.logout().then(() => router.push('/login'))
@@ -13,8 +28,20 @@ function handleLogout() {
 
 <template>
   <div class="app-layout">
-    <aside class="sidebar">
-      <img :src="logo" alt="Margin Escape" class="logo" />
+    <!-- Overlay (Latar gelap saat menu dibuka di HP) -->
+    <div 
+      v-if="isSidebarOpen" 
+      class="overlay" 
+      @click="isSidebarOpen = false"
+    ></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" :class="{ 'open': isSidebarOpen }">
+      <div class="sidebar-header">
+        <img :src="logo" alt="Margin Escape" class="logo" />
+        <!-- Tombol Close (X) khusus tampilan mobile -->
+        <button class="close-btn" @click="isSidebarOpen = false">✕</button>
+      </div>
 
       <nav>
         <template v-if="authStore.isOwner">
@@ -38,7 +65,14 @@ function handleLogout() {
       </div>
     </aside>
 
+    <!-- Konten Utama -->
     <main class="content">
+      <!-- Topbar untuk Mobile (Tombol Hamburger) -->
+      <div class="mobile-topbar">
+        <button class="hamburger" @click="toggleSidebar">☰</button>
+        <span class="topbar-title">Margin Escape</span>
+      </div>
+
       <div class="content-inner">
         <router-view />
       </div>
@@ -50,8 +84,11 @@ function handleLogout() {
 .app-layout {
   display: flex;
   min-height: 100vh;
+  position: relative;
+  overflow: hidden; /* Mencegah scroll horizontal yang tidak diinginkan */
 }
 
+/* --- SIDEBAR STYLING --- */
 .sidebar {
   width: 220px;
   flex-shrink: 0;
@@ -60,12 +97,30 @@ function handleLogout() {
   display: flex;
   flex-direction: column;
   padding: 1.5rem 1rem;
+  transition: transform 0.3s ease-in-out;
+  z-index: 50;
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
 }
 
 .logo {
   height: 40px;
-  margin-bottom: 2rem;
-  align-self: flex-start;
+}
+
+/* Sembunyikan tombol close di desktop */
+.close-btn {
+  display: none;
+  background: none;
+  border: none;
+  color: white;
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0;
 }
 
 nav {
@@ -121,6 +176,7 @@ nav a.router-link-active {
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* --- KONTEN STYLING --- */
 .content {
   flex: 1;
   background-image: url('../assets/staff-bg.jpg');
@@ -128,6 +184,8 @@ nav a.router-link-active {
   background-position: center;
   position: relative;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .content-inner {
@@ -136,5 +194,83 @@ nav a.router-link-active {
   padding: 2rem;
   max-width: 900px;
   margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Topbar Mobile (Default disembunyikan di desktop) */
+.mobile-topbar {
+  display: none;
+  background: var(--color-primary);
+  color: white;
+  padding: 1rem;
+  align-items: center;
+  gap: 1rem;
+}
+
+.hamburger {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.topbar-title {
+  font-weight: bold;
+}
+
+.overlay {
+  display: none;
+}
+
+/* --- MEDIA QUERY UNTUK MOBILE / TABLET KECIL (< 768px) --- */
+@media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  /* Ubah sidebar jadi off-canvas */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    transform: translateX(-100%); /* Sembunyikan ke kiri luar layar */
+    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Munculkan sidebar saat class .open aktif */
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  /* Tampilkan tombol close di mobile */
+  .close-btn {
+    display: block;
+  }
+
+  /* Tampilkan topbar mobile */
+  .mobile-topbar {
+    display: flex;
+  }
+
+  /* Tampilkan overlay gelap */
+  .overlay {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 40;
+  }
+
+  /* Sesuaikan padding konten agar tidak terlalu sempit */
+  .content-inner {
+    padding: 1rem;
+  }
 }
 </style>
